@@ -23,7 +23,7 @@ assert(param:add_param(PARAM_TABLE_KEY, 3,  "RACK_V_MAX",   3.26), "RACK: param 
 assert(param:add_param(PARAM_TABLE_KEY, 4,  "RACK_DB_C",    0.07), "RACK: param 4")
 assert(param:add_param(PARAM_TABLE_KEY, 5,  "RACK_DB_M",    0.04), "RACK: param 5")
 assert(param:add_param(PARAM_TABLE_KEY, 6,  "RACK_OL",      0),    "RACK: param 6")
-assert(param:add_param(PARAM_TABLE_KEY, 7,  "RACK_DRV",     0),    "RACK: param 7")
+assert(param:add_param(PARAM_TABLE_KEY, 7,  "RACK_DRV",     1),    "RACK: param 7")
 assert(param:add_param(PARAM_TABLE_KEY, 8,  "RACK_REV_MS",  500),  "RACK: param 8")
 assert(param:add_param(PARAM_TABLE_KEY, 9,  "RACK_STL_MS",  500),  "RACK: param 9")
 assert(param:add_param(PARAM_TABLE_KEY, 10, "RACK_STL_V",   0.01), "RACK: param 10")
@@ -74,7 +74,6 @@ local pot = analog:channel()
 assert(pot:set_pin(POT_CHANNEL), "RACK: invalid analog pin")
 
 local last_state = nil  -- "LEFT" / "RIGHT" / "CENTER" / "LIMIT_MAX" / "LIMIT_MIN" / "BLOCKED" / ...
-local log_counter = 0   -- throttles the periodic GCS status message
 local sw_prev = nil     -- last seen alignment switch position (nil = none seen yet)
 
 -- Direction codes used in the dataflash STRK log and as DIR_STOP sentinel for "no block"
@@ -368,20 +367,16 @@ local function update()
             end
         end
 
-        log_counter = log_counter + 1
-        if log_counter >= 20 then
-            log_counter = 0
-            gcs:send_text(6, string.format(
-                "RACK OL p=%d pot=%.2f d=%d (pot ignored)", pwm, pot_v, dir))
-        end
-
         return update, 50
     end
 
     -- pot sanity check (disconnected or shorted)
     if not pot_valid then
         relay_stop()
-        gcs:send_text(4, string.format("RACK: pot fault %.2fV", pot_v))
+        if last_state ~= "POT_FAULT" then
+            gcs:send_text(4, string.format("RACK: pot fault %.2fV", pot_v))
+            last_state = "POT_FAULT"
+        end
         return update, 200
     end
 
@@ -463,15 +458,6 @@ local function update()
                 "RACK: turn LEFT pot=%.2fV tgt=%.2fV", pot_v, target_v))
             last_state = "LEFT"
         end
-    end
-
-    -- ── Periodic GCS status (~1 Hz) so you can watch it live in Messages ──
-    log_counter = log_counter + 1
-    if log_counter >= 20 then
-        log_counter = 0
-        gcs:send_text(6, string.format(
-            "RACK p=%d pot=%.2f e=%+.2f d=%d duty=%.0f%%",
-            pwm, pot_v, error_v, dir, current_duty * 100))
     end
 
     -- run faster while actively soft-PWM-ing so the chop period is resolved
