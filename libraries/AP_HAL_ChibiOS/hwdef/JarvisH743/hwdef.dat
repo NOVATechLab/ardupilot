@@ -61,6 +61,16 @@ define AP_BARO_DUMMY_ENABLED 1
 define AP_BARO_ENABLED 0
 #define HAL_EXTERNAL_AHRS_ENABLED 1
 
+# DEVIATION: IMU (ICM42688P) hardware fault in the field (2026-12-10). Compiles
+# in a fallback that lets the board boot without any IMU (dummy level/zero-rate
+# data) instead of hanging in a Config Error loop that blocks RCOut. Whether it
+# is actually used is controlled at runtime by the INS_IGNORE_FAIL param
+# (default 0, normal behaviour). Set INS_IGNORE_FAIL 1 from the GCS to boot
+# without a working IMU, no reflash needed; set back to 0 once the physical
+# IMU (SPI1: PA5/PA6/PA7, CS PA4) is repaired. Do not use Hold/Auto or anything
+# relying on attitude/vibration while INS_IGNORE_FAIL is 1 - manual (HOTRC) only.
+define HAL_INS_ALLOW_INIT_NO_INS
+
 define AP_BATTERY_SYNTHETIC_CURRENT_ENABLED 0
 define AP_BATTERY_FUELLEVEL_PWM_ENABLED 0
 define AP_BATTERY_FUELFLOW_ENABLED 0

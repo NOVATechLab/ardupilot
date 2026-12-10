@@ -794,6 +794,11 @@ private:
     bool raw_logging_option_set(RAW_LOGGING_OPTION option) const {
         return (raw_logging_options.get() & int32_t(option)) != 0;
     }
+
+    // if set, a failure to find any IMU backend will not block boot with a
+    // Config Error; a dummy IMU is used instead. Only has an effect on
+    // boards built with HAL_INS_ALLOW_INIT_NO_INS defined.
+    AP_Int8 ignore_init_fail;
 };
 
 namespace AP {

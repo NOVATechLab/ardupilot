@@ -14,6 +14,12 @@ AHRS_ORIENTATION 2
 ARMING_CHECK 0
 COMPASS_ENABLE 0
 
+# --- IMU: added 2026-12-10 after an IMU hardware fault in the field. Default
+# is 0 (normal behaviour, Config Error if INS fails to init). Set to 1 from
+# the GCS to boot/arm without a working IMU (ICM42688P, SPI1: PA5/PA6/PA7, CS
+# PA4) - AHRS/EKF then give fake level/zero-rate data, manual control only.
+INS_IGNORE_FAIL 0
+
 # --- Steering setup (skid steering) ---
 SERVO1_FUNCTION 74
 SERVO2_FUNCTION 73
