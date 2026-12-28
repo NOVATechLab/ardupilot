@@ -681,6 +681,13 @@ const AP_Param::GroupInfo AP_InertialSensor::var_info[] = {
     // @User: Advanced
     AP_GROUPINFO("_RAW_LOG_OPT", 56, AP_InertialSensor, raw_logging_options, 0),
 
+    // @Param: _IGNORE_FAIL
+    // @DisplayName: Ignore IMU initialisation failure
+    // @Description: If set to 1, a failure to initialise any IMU backend will not block boot/arming with a Config Error; the vehicle boots with a dummy IMU reporting no motion instead. Only takes effect on boards built with that fallback compiled in; elsewhere it has no effect. AHRS/EKF attitude and vibration data are then meaningless, so this should only be used on vehicles that do not depend on AHRS for safe operation, such as a manually-steered rover with a known-faulty IMU.
+    // @Values: 0:Disabled,1:Enabled
+    // @User: Advanced
+    AP_GROUPINFO("_IGNORE_FAIL", 57, AP_InertialSensor, ignore_init_fail, 0),
+
     /*
       NOTE: parameter indexes have gaps above. When adding new
       parameters check for conflicts carefully
@@ -1316,6 +1323,20 @@ AP_InertialSensor::detect_backends(void)
         // no real INS backends avail, lets use an empty substitute to boot ok and get to mavlink
         #if CONFIG_HAL_BOARD == HAL_BOARD_ESP32
         ADD_BACKEND(AP_InertialSensor_NONE::detect(*this, INS_NONE_SENSOR_A));
+        #elif defined(HAL_INS_ALLOW_INIT_NO_INS)
+        // HAL_INS_ALLOW_INIT_NO_INS makes the INS_IGNORE_FAIL param meaningful
+        // on this board: it is a per-board deviation (see hwdef.dat) for
+        // vehicles that can be operated safely without a working AHRS/EKF,
+        // e.g. a manually-steered rover with a known-faulty IMU.
+        if (ignore_init_fail) {
+            ADD_BACKEND(AP_InertialSensor_NONE::detect(*this, INS_NONE_SENSOR_A));
+            // there is no real attitude/accel estimate from here on
+            GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "INS: no sensor found, continuing without IMU (INS_IGNORE_FAIL)");
+        } else {
+            DEV_PRINTF("INS: unable to initialise driver\n");
+            GCS_SEND_TEXT(MAV_SEVERITY_DEBUG, "INS: unable to initialise driver");
+            AP_BoardConfig::config_error("INS: unable to initialise driver");
+        }
         #else
         DEV_PRINTF("INS: unable to initialise driver\n");
         GCS_SEND_TEXT(MAV_SEVERITY_DEBUG, "INS: unable to initialise driver");
